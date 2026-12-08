@@ -1,0 +1,12 @@
+Build verification performed before packaging:
+- composer.json parsed as valid JSON.
+- Postman collection parsed as valid JSON.
+- PHP syntax lint (php -l) passed for all PHP files under app/, bootstrap/, config/, database/, public/, routes/ and tests/.
+- Git repository contains four staged commits in chronological order.
+- .env, vendor/ and node_modules/ are not included.
+
+Not performed in this packaging environment:
+- composer install / Composer dependency resolution (Composer executable is not installed here).
+- MySQL migrations, seed execution, HTTP integration tests or a complete Postman run.
+
+Run those environment-dependent checks on the user's Windows/XAMPP machine using RUNBOOK.md before final submission.
