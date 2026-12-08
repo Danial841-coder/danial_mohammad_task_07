@@ -1,0 +1,20 @@
+<?php
+namespace Database\Seeders;
+use Illuminate\Database\Seeder;use App\Models\User;use App\Models\Doctor;use App\Models\Specialty;use Illuminate\Support\Facades\Hash;use Spatie\Permission\Models\Role;use Spatie\Permission\Models\Permission;use Spatie\Permission\PermissionRegistrar;
+class DatabaseSeeder extends Seeder {
+ public function run():void {app(PermissionRegistrar::class)->forgetCachedPermissions();
+ $permissions=['profile.view','specialties.view','specialties.manage','doctors.view','doctors.manage','doctors.specialties.manage','availability.view','schedules.manage','roles.view','roles.create','roles.update','roles.delete','roles.permissions.manage','permissions.view','users.roles.assign','patients.view','patients.create','patients.unrestrict','appointments.view','appointments.view-own','appointments.view-all','appointments.view-doctor-schedule','appointments.book','appointments.book-for-any','appointments.confirm','appointments.cancel','appointments.check-in','appointments.mark-no-show','medical-records.view','medical-records.write'];
+ foreach($permissions as $p)Permission::firstOrCreate(['name'=>$p,'guard_name'=>'api']);
+ $roles=[];foreach(['super-admin','receptionist','doctor','patient'] as $name)$roles[$name]=Role::firstOrCreate(['name'=>$name,'guard_name'=>'api']);
+ $roles['super-admin']->syncPermissions($permissions);
+ $roles['receptionist']->syncPermissions(['profile.view','specialties.view','doctors.view','availability.view','patients.view','patients.create','appointments.view-all','appointments.view','appointments.book','appointments.book-for-any','appointments.confirm','appointments.cancel','appointments.check-in','appointments.mark-no-show']);
+ $roles['doctor']->syncPermissions(['profile.view','specialties.view','doctors.view','availability.view','appointments.view-doctor-schedule','appointments.view','medical-records.view','medical-records.write']);
+ $roles['patient']->syncPermissions(['profile.view','specialties.view','doctors.view','availability.view','appointments.view-own','appointments.view','appointments.book','appointments.cancel','medical-records.view']);
+ $admin=User::firstOrCreate(['email'=>'admin@dental.test'],['name'=>'General Administrator','phone'=>'0900000001','password'=>'Password123!']);$admin->syncRoles(['super-admin']);
+ $reception=User::firstOrCreate(['email'=>'reception@dental.test'],['name'=>'Reception Staff','phone'=>'0900000002','password'=>'Password123!']);$reception->syncRoles(['receptionist']);
+ $s1=Specialty::firstOrCreate(['name'=>'Orthodontics'],['description'=>'Orthodontic care']);$s2=Specialty::firstOrCreate(['name'=>'Endodontics'],['description'=>'Root canal treatment']);$s3=Specialty::firstOrCreate(['name'=>'Oral Surgery'],['description'=>'Oral and maxillofacial surgery']);
+ $doctorUsers=[];foreach([['doctor1@dental.test','Dr. Alex Carter','0900000011',30,[$s1->id,$s2->id]],['doctor2@dental.test','Dr. Sara Lee','0900000012',45,[$s3->id]]] as $i=>$row){$u=User::firstOrCreate(['email'=>$row[0]],['name'=>$row[1],'phone'=>$row[2],'password'=>'Password123!']);$u->syncRoles(['doctor']);$d=Doctor::firstOrCreate(['user_id'=>$u->id],['consultation_duration'=>$row[3]]);$d->specialties()->sync($row[4]);$doctorUsers[]=$d;}
+ foreach($doctorUsers as $i=>$d){foreach([1,3,5] as $day)$d->schedules()->updateOrCreate(['day_of_week'=>$day],['start_time'=>$i===0?'10:00':'09:00','end_time'=>$i===0?'16:00':'15:00','is_working'=>true]);foreach([0,2,4,6] as $day)$d->schedules()->updateOrCreate(['day_of_week'=>$day],['start_time'=>'00:00','end_time'=>'00:00','is_working'=>false]);}
+ foreach([['patient1@dental.test','Patient One','0900000021',false],['patient2@dental.test','Patient Two','0900000022',false],['patient3@dental.test','Restricted Patient','0900000023',true]] as $p){$u=User::firstOrCreate(['email'=>$p[0]],['name'=>$p[1],'phone'=>$p[2],'password'=>'Password123!','restricted_until'=>$p[3]?now()->addDays(14):null,'no_show_count'=>$p[3]?2:0]);$u->syncRoles(['patient']);if($p[3])$u->update(['restricted_until'=>now()->addDays(14),'no_show_count'=>2]);}
+ }
+}
